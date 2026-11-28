@@ -63,10 +63,13 @@ public final class Tracker implements SensorEventListener {
     private final float[] smoothA = new float[16];
     private final float[] smoothB = new float[16];
     private volatile boolean matrixFlip;
-    /** Set by the sensor callback once fresh rotation is available; each caller latches it. */
-    private volatile boolean haveSmooth;
+    /** True once any sensor sample has arrived; the bounded first-frame wait keys off it. */
+    private volatile boolean haveSample;
+    /** Per-caller latch for the smoothing filter, so each thread seeds its own copy. */
     private volatile boolean haveSmoothA;
     private volatile boolean haveSmoothB;
+    /** How long a caller will block waiting for the very first sample. */
+    private static final long FIRST_SAMPLE_WAIT_MS = 120L;
     private final float[] tmp = new float[3];
 
     public Tracker(Context ctx) {
@@ -88,6 +91,54 @@ public final class Tracker implements SensorEventListener {
 
     public boolean hasGyro() {
         return gyro != null;
+    }
+
+    /** True when at least one sensor can actually produce a head orientation. */
+    public boolean usable() {
+        return vec != null || gyro != null || accel != null;
+    }
+
+    // ------------------------------------------------------- manual fallback
+
+    private float manualYaw;
+    private float manualPitch;
+    private boolean manual;
+
+    /**
+     * Switches to finger-driven look-around.
+     *
+     * <p>A phone without a gyroscope cannot head-track at all. Rather than showing a
+     * frozen image, the app lets the user drag to look: the same matrix pipeline is fed a
+     * synthetic orientation, so every other part of the renderer and the gaze solver keeps
+     * working unchanged.</p>
+     */
+    public void setManual(boolean on) {
+        manual = on;
+        if (on) {
+            haveSample = true;
+        }
+    }
+
+    public boolean isManual() {
+        return manual;
+    }
+
+    /** Drag in device pixels; scaled so a full screen-width drag looks about 90°. */
+    public void drag(float dxPx, float dyPx, int screenWidthPx) {
+        if (!manual) {
+            return;
+        }
+        float perPx = (float) (Math.PI * 0.5) / Math.max(1, screenWidthPx);
+        manualYaw -= dxPx * perPx;
+        manualPitch -= dyPx * perPx;
+        float limit = (float) Math.toRadians(55);
+        manualPitch = Math.max(-limit, Math.min(limit, manualPitch));
+    }
+
+    /** Centres the manual view again. */
+    public void resetManual() {
+        manualYaw = 0f;
+        manualPitch = 0f;
     }
 
     public boolean usingRotationVector() {
@@ -143,7 +194,8 @@ public final class Tracker implements SensorEventListener {
     private void resetSession() {
         lastGyroNs = 0L;
         gravityReady = false;
-        haveSmooth = false;
+        haveSmoothA = false;
+        haveSmoothB = false;
         q[0] = 0f;
         q[1] = 0f;
         q[2] = 0f;
@@ -187,6 +239,7 @@ public final class Tracker implements SensorEventListener {
     @Override
     public void onSensorChanged(SensorEvent e) {
         int t = e.sensor.getType();
+        haveSample = true;
         if (t == Sensor.TYPE_ROTATION_VECTOR && useVec) {
             SensorManager.getQuaternionFromVector(qVec, e.values);
             norm(qVec);
@@ -275,19 +328,49 @@ public final class Tracker implements SensorEventListener {
     }
 
     /**
+     * Blocks for a first sensor sample, at most once per session.
+     *
+     * <p>The original version gated on a flag that was set to false and never to true, so
+     * every single call to view() waited 60 ms — on the GL thread and the 30 Hz UI thread
+     * alike. That alone is enough to make the app look frozen. Worse, on a phone with no
+     * rotation-vector sensor nothing ever notified the lock, so the waits were serialised
+     * against each other.</p>
+     *
+     * <p>Now the wait is bounded and opt-out: at most {@link #FIRST_SAMPLE_WAIT_MS}, and
+     * only while no sample has arrived yet. A device with no usable sensor returns
+     * immediately with an identity view, which is what makes the app usable at all.</p>
+     */
+    private void waitForFirstSample() {
+        if (!started || haveSample) {
+            return;
+        }
+        long deadline = System.currentTimeMillis() + FIRST_SAMPLE_WAIT_MS;
+        synchronized (lock) {
+            while (!haveSample && started && System.currentTimeMillis() < deadline) {
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) {
+                    break;
+                }
+                try {
+                    lock.wait(Math.min(left, 16L));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        haveSample = true;   // give up after one bounded attempt, with identity if needed
+    }
+
+    /**
      * Returns a column-major 4x4 view rotation. Pass the time since the previous call so
      * the smoothing can adapt; pass 0 for "no smoothing".
      */
     public float[] view(float frameSeconds) {
-        if (started && !haveSmooth) {
-            synchronized (lock) {
-                try {
-                    lock.wait(60L);
-                } catch (InterruptedException ignored) {
-                    Thread.currentThread().interrupt();
-                }
-            }
+        if (manual) {
+            return manualView(frameSeconds);
         }
+        waitForFirstSample();
         // Two frames are in flight at once: the GL thread and the UI thread each ask for
         // a matrix every frame. If they share one back buffer, gaze and rendering read
         // half-written matrices and the world jitters. Rotation state is published by the
@@ -382,6 +465,46 @@ public final class Tracker implements SensorEventListener {
                 break;
         }
         return new float[]{c, -s, 0f, s, c, 0f, 0f, 0f, 1f};
+    }
+
+    /**
+     * Column-major yaw-then-pitch rotation for the touch fallback.
+     *
+     * <p>Matches what the sensor path produces: columns are the device axes expressed in
+     * world space, and the renderer takes the negated third column as "forward". Yaw is
+     * about Y, pitch about the already-yawed X axis, so dragging right turns the world
+     * right no matter how far you had pitched.</p>
+     */
+    private float[] manualView(float frameSeconds) {
+        boolean flip = (matrixFlip = !matrixFlip);
+        float[] smooth = flip ? smoothA : smoothB;
+
+        float cy = (float) Math.cos(manualYaw);
+        float sy = (float) Math.sin(manualYaw);
+        float cp = (float) Math.cos(manualPitch);
+        float sp = (float) Math.sin(manualPitch);
+
+        // M = Ry(yaw) * Rx(pitch), column-major, no translation.
+        smooth[0] = cy;
+        smooth[1] = 0f;
+        smooth[2] = -sy;
+        smooth[3] = 0f;
+
+        smooth[4] = sy * sp;
+        smooth[5] = cp;
+        smooth[6] = cy * sp;
+        smooth[7] = 0f;
+
+        smooth[8] = sy * cp;
+        smooth[9] = -sp;
+        smooth[10] = cy * cp;
+        smooth[11] = 0f;
+
+        smooth[12] = 0f;
+        smooth[13] = 0f;
+        smooth[14] = 0f;
+        smooth[15] = 1f;
+        return smooth;
     }
 
     // ------------------------------------------------------------ quaternion helpers

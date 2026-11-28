@@ -69,12 +69,38 @@ public final class WorldSurface extends VrSurface {
         requestRender();
     }
 
+    /** Extra sink for multi-finger gestures (diagnostics toggle, emergency exit). */
+    public interface Chords {
+        /** @return true when the gesture was consumed */
+        boolean onMultiTouch(int pointers, float x, float y);
+    }
+
+    private Chords chords;
+
+    public void setChords(Chords c) {
+        chords = c;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (listener == null) {
             return super.onTouchEvent(e);
         }
-        switch (e.getActionMasked()) {
+        int action = e.getActionMasked();
+        // Two fingers toggle diagnostics, three close the app. Checked before the
+        // single-pointer drag logic so a second finger never turns into a swipe.
+        if (e.getPointerCount() >= 2
+                && (action == MotionEvent.ACTION_POINTER_DOWN
+                || action == MotionEvent.ACTION_POINTER_UP)) {
+            if (chords != null && action == MotionEvent.ACTION_POINTER_DOWN) {
+                chords.onMultiTouch(e.getPointerCount(), e.getX(), e.getY());
+            }
+            return true;
+        }
+        if (e.getPointerCount() > 1) {
+            return true;
+        }
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
                 downX = e.getX();
                 downY = e.getY();

@@ -366,6 +366,29 @@ for path, (src, tree) in files.items():
                                       % (path, m.name, name))
 
 
+
+# --------------------------------------------- guards that are never released
+# The v2.0.0 freeze came from a wait loop gated on a boolean that was set to false and
+# never to true again. Any private boolean whose only assignments are `false` is
+# suspicious, and a `while (!flag ...)` around a wait() makes it fatal.
+for path, (src, tree) in files.items():
+    body = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+    body = re.sub(r'//[^\n]*', '', body)
+    for _, node in walk_types(tree):
+        for f in (getattr(node, "fields", None) or []):
+            tn = getattr(f.type, "name", None)
+            if tn not in ("boolean", "Boolean"):
+                continue
+            for d in f.declarators:
+                name = d.name
+                assigns_true = re.search(r"\b%s\s*=\s*(?:true|[^=;]*?\()" % re.escape(name), body)
+                assigns_false = re.search(r"\b%s\s*=\s*false\b" % re.escape(name), body)
+                if assigns_false and not assigns_true:
+                    errors.append("%s: %s.%s — set to false but never to true "
+                                  "(a guard that can never open)"
+                                  % (path, node.name, name))
+
+
 print("\n--- errors (%d) ---" % len(errors))
 for e in errors:
     print("  " + e)

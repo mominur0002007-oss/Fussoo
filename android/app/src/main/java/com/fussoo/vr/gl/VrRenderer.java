@@ -68,6 +68,7 @@ public final class VrRenderer implements GLSurfaceView.Renderer {
     private float fps;
     private boolean ready;
     private boolean released;
+    private int errors;
     private long lastVideoMs;
 
     public VrRenderer(VideoTex video, Tracker tracker) {
@@ -128,6 +129,16 @@ public final class VrRenderer implements GLSurfaceView.Renderer {
         sphereVerts = Geo.sphere(20, 28);
         sphereIdx = Geo.sphereIdx(20, 28);
 
+        try {
+            buildPrograms();
+        } catch (Throwable t) {
+            // A driver that rejects a shader must not leave a black screen with no clue.
+            android.util.Log.e("FussooVR", "shader setup failed", t);
+            bootError = t.getMessage();
+        }
+    }
+
+    private void buildPrograms() {
         pShell = Gl.program(Sh.SHELL_VS, Sh.SHELL_FS);
         uShellMvp = loc(pShell, "uMvp");
         uShellScale = loc(pShell, "uScale");
@@ -154,6 +165,12 @@ public final class VrRenderer implements GLSurfaceView.Renderer {
     }
 
     private int uShellScale;
+    private volatile String bootError;
+
+    /** Non-null when GL setup failed, e.g. a rejected shader. */
+    public String bootError() {
+        return bootError;
+    }
 
     private static int loc(int p, String name) {
         return GLES20.glGetUniformLocation(p, name);
@@ -226,6 +243,32 @@ public final class VrRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onDrawFrame(GL10 gl) {
+        try {
+            frame();
+        } catch (Throwable t) {
+            // An exception thrown out of onDrawFrame kills GLSurfaceView's render thread
+            // and the picture freezes forever with no user-visible error. Log, count, and
+            // keep the loop alive so a single bad frame cannot brick the session.
+            errors++;
+            if (errors <= 20) {
+                android.util.Log.e("FussooVR", "frame failed", t);
+            }
+        }
+    }
+
+    /** How many frames threw; surfaced in the diagnostics overlay. */
+    public int errorCount() {
+        return errors;
+    }
+
+    private void frame() {
+        if (bootError != null) {
+            // Nothing to draw with. Leave the clear colour black but keep the loop
+            // running; the UI thread paints the reason in the 2D diagnostics view.
+            GLES20.glClearColor(0.06f, 0.02f, 0.03f, 1f);
+            GLES20.glClear(GL10.GL_COLOR_BUFFER_BIT);
+            return;
+        }
         long now = System.nanoTime();
         float dt = lastFrameNs == 0 ? 0.016f : (now - lastFrameNs) / 1e9f;
         lastFrameNs = now;

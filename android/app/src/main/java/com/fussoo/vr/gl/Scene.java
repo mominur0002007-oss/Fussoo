@@ -132,7 +132,18 @@ public final class Scene {
         }
     }
 
+    /**
+     * Hit boxes for the current screen.
+     *
+     * <p>The same Scene instance is used by the GL thread (drawing) and the UI thread
+     * (hit testing), and both used to rebuild this list in place. A clear() landing while
+     * the other thread iterated it threw ConcurrentModificationException, which on the GL
+     * thread means a dead renderer and a frozen image. The list is now only ever written
+     * behind {@code boxesLock}, and readers iterate a private copy.</p>
+     */
     private final List<Box> boxes = new ArrayList<>();
+    private final Object boxesLock = new Object();
+    private int boxesScreen = -1;
 
     /**
      * Recomputes hit boxes for the current screen and returns the one under the gaze.
@@ -141,9 +152,9 @@ public final class Scene {
      * @param gy same, vertical
      */
     public Hit hitTest(WorldModel w, float gx, float gy) {
-        buildBoxes(w);
+        List<Box> snapshot = snapshotBoxes(w);
         Hit hit = new Hit();
-        for (Box b : boxes) {
+        for (Box b : snapshot) {
             if (b.surface != SURFACE_MAIN) {
                 continue;
             }
@@ -161,15 +172,33 @@ public final class Scene {
         return hit;
     }
 
+    private List<Box> snapshotBoxes(WorldModel w) {
+        synchronized (boxesLock) {
+            buildBoxes(w);
+            return new ArrayList<>(boxes);
+        }
+    }
+
     public List<String> keys() {
         List<String> out = new ArrayList<>();
-        for (Box b : boxes) {
-            out.add(b.key);
+        synchronized (boxesLock) {
+            for (Box b : boxes) {
+                out.add(b.key);
+            }
         }
         return out;
     }
 
     private void buildBoxes(WorldModel w) {
+        // Called under boxesLock. Boxes only depend on the screen and what is on it, so
+        // rebuilding every frame was pure churn. The key covers every field the layout
+        // below reads, or the cache would go stale when a screen reused another's shape.
+        int want = (w.screen.ordinal() * 1000)
+                + Math.min(999, w.tiles.size() * 10 + w.settings.size());
+        if (want == boxesScreen) {
+            return;
+        }
+        boxesScreen = want;
         boxes.clear();
         float hw = mainW() * 0.5f;
         float hh = mainH() * 0.5f;
@@ -333,7 +362,8 @@ public final class Scene {
      * @param w     world snapshot being drawn
      */
     public void drawMain(Layer at, Atlas atlas, WorldModel w, float[] mvp) {
-        buildBoxes(w);
+        // Drawing never reads the hit boxes; only the UI thread builds them. Keeping the
+        // call out of here removes the last shared-mutable-state write from the GL thread.
         float hw = mainW() * 0.5f;
         float hh = mainH() * 0.5f;
 

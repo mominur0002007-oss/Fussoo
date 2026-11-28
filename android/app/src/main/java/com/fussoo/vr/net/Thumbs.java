@@ -130,9 +130,4 @@ public final class Thumbs {
     public void shutdown() {
         pool.shutdownNow();
     }
-
-    @SuppressWarnings("unused")
-    private static HttpURLConnection unusedProto() throws IOException {
-        return (HttpURLConnection) new URL("https://example.com").openConnection();
-    }
 }

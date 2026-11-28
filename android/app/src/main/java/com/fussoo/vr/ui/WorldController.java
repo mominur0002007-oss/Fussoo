@@ -130,6 +130,21 @@ public final class WorldController implements WorldSurface.Listener {
         main.post(tick);
     }
 
+    private DiagnosticsView diag;
+
+    /** Optional overlay that explains startup problems on the phone screen. */
+    public void attachDiagnostics(DiagnosticsView view) {
+        diag = view;
+    }
+
+    /** One line of live state, shown by the diagnostics overlay. */
+    public String status() {
+        return "screen=" + model.screen + " tiles=" + model.tiles.size()
+                + " hero=" + (model.hero != null)
+                + " gaze=" + (model.hoverKey == null || model.hoverKey.isEmpty()
+                        ? "-" : model.hoverKey);
+    }
+
     public void reloadPreferences() {
         loadPrefsIntoModel();
         if (model.screen == WorldModel.Screen.SETTINGS) {
@@ -593,6 +608,9 @@ public final class WorldController implements WorldSurface.Listener {
             updateGaze(now);
             updateHud(now);
             push();
+            if (diag != null) {
+                diag.update(surface.renderer(), tracker, status());
+            }
             main.postDelayed(this, 33);
         }
     };
