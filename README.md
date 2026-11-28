@@ -11,19 +11,19 @@ on any Android 7+ phone with OpenGL ES 2.
 
 ## Install
 
-**Download:** [FussooVR-2.0.0.apk](https://drive.google.com/file/d/1493v2qyAcJfSKT0xy02irsMt__vttb1Z/view)
+**Download:** [FussooVR-2.0.1.apk](https://drive.google.com/file/d/1wgKirV5Y95TaHT8W5Zk0o5hhupfq7QQP/view)
 
 1. Open the link on the phone and download.
 2. Open the file. Android asks to allow installs from this source — allow it.
 3. Install, then open **Fussoo VR**.
 
-Already have 1.0.1? Install straight over it: v2.0.0 is signed with the same key
+Already have an older build? Install straight over it: every build is signed with the same key
 (cert SHA-256 `0f84ad70…99ecac`), so nothing is lost and you do not have to uninstall.
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `release/FussooVR-2.0.0-release.apk` | 5,669,899 B | `413cf9ff4f9f38f318fb90add1daf6effd1798e4dc254838f6179d4896003ee7` |
-| `release/FussooVR-2.0.0-debug.apk` | 7,134,603 B | `3ac17736cacc9c30b31a26cc4612b5a8afea4a5b75f4bc15ee7b029583568a84` |
+| `release/FussooVR-2.0.1-release.apk` | 5,673,995 B | `f3196ff241dd3b1aa3f602404e7418cf06b8fd65eb5aef7e49db55c89ce7de8e` |
+| `release/FussooVR-2.0.1-debug.apk` | 7,141,535 B | `ba4c5b996834e7f14bbb838f427320afb518fe2c6ab0d15948d379078a7e9041` |
 
 ---
 
@@ -57,6 +57,14 @@ One room, four walls of content, nothing on the phone itself.
 | Long press | Recentre the room in front of you |
 | Swipe sideways | Seek ±10 s |
 | Swipe up / down | Volume |
+
+**If anything goes wrong**, the app now tells you instead of showing a black screen:
+a two-finger tap overlays GPU, ES version, sensor availability, fps, frame errors and the
+previous crash. A three-finger tap closes the app. Send me that text and I can fix it
+without guessing.
+
+On a phone with **no gyroscope**, the app switches itself to drag-to-look: swipe to turn
+your head, and everything else behaves normally.
 
 There is deliberately **no keyboard**. Typing with your eyes is miserable, so search is a
 cycle of curated queries (cinematic 4K, lofi, nature docs, space, music, trailers).
