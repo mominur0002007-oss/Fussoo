@@ -11,7 +11,7 @@ on any Android 7+ phone with OpenGL ES 2.
 
 ## Install
 
-**Download:** [FussooVR-2.0.1.apk](https://drive.google.com/file/d/1wgKirV5Y95TaHT8W5Zk0o5hhupfq7QQP/view)
+**Download:** [FussooVR-2.0.2.apk](https://drive.google.com/file/d/1qsEccIB4WrGQxPm-mrnkIvN-cZpXqWiJ/view)
 
 1. Open the link on the phone and download.
 2. Open the file. Android asks to allow installs from this source — allow it.
@@ -22,8 +22,8 @@ Already have an older build? Install straight over it: every build is signed wit
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `release/FussooVR-2.0.1-release.apk` | 5,673,995 B | `f3196ff241dd3b1aa3f602404e7418cf06b8fd65eb5aef7e49db55c89ce7de8e` |
-| `release/FussooVR-2.0.1-debug.apk` | 7,141,535 B | `ba4c5b996834e7f14bbb838f427320afb518fe2c6ab0d15948d379078a7e9041` |
+| `release/FussooVR-2.0.2-release.apk` | 5,675,767 B | `05698f7766c0e28eafce938cc5e978865762458c4913405dfc532245d058fa8d` |
+| `release/FussooVR-2.0.2-debug.apk` | 7,143,975 B | `b9e0f019fc3ae3bd04c021a95e5571a67a002983a7280174b14c7c956e19ad37` |
 
 ---
 
@@ -58,9 +58,9 @@ One room, four walls of content, nothing on the phone itself.
 | Swipe sideways | Seek ±10 s |
 | Swipe up / down | Volume |
 
-**If anything goes wrong**, the app now tells you instead of showing a black screen:
-a two-finger tap overlays GPU, ES version, sensor availability, fps, frame errors and the
-previous crash. A three-finger tap closes the app. Send me that text and I can fix it
+**If it crashes**, the reason is written to storage before the process dies and shown on
+the next launch — before any GL, sensor or network work happens, so a startup crash cannot
+hide. Tap the screen to retry. Nothing here depends on `adb`. A three-finger tap closes the app. Send me that text and I can fix it
 without guessing.
 
 On a phone with **no gyroscope**, the app switches itself to drag-to-look: swipe to turn
