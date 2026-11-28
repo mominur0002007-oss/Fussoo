@@ -483,6 +483,29 @@ public final class Tracker implements SensorEventListener {
         return new float[]{c, -s, 0f, s, c, 0f, 0f, 0f, 1f};
     }
 
+    /** Owns the single sensor Looper; recreated only if it died. */
+    private static final class SensorThread {
+        private HandlerThread ht;
+        private Handler handler;
+
+        synchronized Handler handler() {
+            if (ht == null || !ht.isAlive()) {
+                ht = new HandlerThread("fussoo-sensors");
+                ht.start();
+                handler = new Handler(ht.getLooper());
+            }
+            return handler;
+        }
+
+        synchronized void quit() {
+            if (ht != null) {
+                ht.quitSafely();
+                ht = null;
+                handler = null;
+            }
+        }
+    }
+
     /**
      * Column-major yaw-then-pitch rotation for the touch fallback.
      *
