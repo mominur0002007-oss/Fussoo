@@ -193,6 +193,69 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
     // Crash recording lives in FussooApp: it exists before any activity, and it writes a
     // plain file with an explicit flush instead of an asynchronous preference edit.
 
+    /** Replaces the whole view with the reason, so the screen is the bug report. */
+    private void showFatal(String report) {
+        try {
+            TextView tv = new TextView(this);
+            tv.setBackgroundColor(0xFF12060A);
+            tv.setTextColor(0xFFFFB4AB);
+            tv.setTextSize(11f);
+            tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+            tv.setPadding(30, 60, 30, 30);
+            tv.setTextIsSelectable(true);
+            tv.setText("Fussoo VR stopped:\n\n" + report + "\n\nTap to go back.");
+            tv.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    com.fussoo.vr.FussooApp.clearCrash();
+                    finish();
+                }
+            });
+            setContentView(tv);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Short human-readable form of a throwable, with the frames that matter. */
+    private static String describe(Throwable ex, Thread t) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(t == null ? "" : "thread " + t.getName() + "\n");
+        sb.append(ex).append('\n');
+        int n = 0;
+        for (StackTraceElement el : ex.getStackTrace()) {
+            sb.append("  at ").append(el).append('\n');
+            if (++n > 18) {
+                break;
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * The "it crashed last time" screen: the report, the stage it died in, and a retry.
+     * Nothing here touches OpenGL, sensors or the network, so it cannot itself crash.
+     */
+    private void showCrashScreen(final String report) {
+        TextView tv = new TextView(this);
+        tv.setBackgroundColor(0xFF0B0D12);
+        tv.setTextColor(0xFFE6EDF7);
+        tv.setTextSize(11f);
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setPadding(28, 48, 28, 28);
+        tv.setTextIsSelectable(true);
+        tv.setText("Fussoo VR stopped last time.\n\n" + report
+                + "\n" + com.fussoo.vr.FussooApp.bootLog()
+                + "\n\nTap to try again.");
+        tv.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                com.fussoo.vr.FussooApp.clearCrash();
+                recreate();
+            }
+        });
+        setContentView(tv);
+    }
+
     private String lastCrash;
 
     @Override

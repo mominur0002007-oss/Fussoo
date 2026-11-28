@@ -279,23 +279,29 @@ for path, (src, tree) in files.items():
             inherited |= members_of(sname)
         if index.get(node.name, {}).get("supers", set()) & FRAMEWORK:
             continue
-        seen = set()
         for m in (getattr(node, "methods", None) or []):
+            seen = set()   # per method: a name skipped in one method must still be
+                           # checkable in another
             for _, inv in m.filter(javalang.tree.MethodInvocation):
-                if inv.qualifier is not None:
+                # javalang reports a bare call as qualifier='' (not None).
+                if inv.qualifier:
                     continue
                 nm = inv.member
                 if nm in own or nm in inherited or nm in INHERITED_FREE or nm in seen:
                     continue
                 seen.add(nm)
-                # Only report names that the project declares somewhere: those are the
-                # copy-paste / renamed-hook mistakes. Anything else is a framework call
-                # this checker cannot see, and CI is the authority there.
-                if not any(nm in v["members"] for v in index.values()):
+                # A bare call that resolves to nothing is either a deleted method (the
+                # failure that broke CI) or a framework call this checker cannot see.
+                # Anything inherited from a framework superclass is the latter; the rest
+                # is worth reporting, because a typo and a deletion look identical here.
+                if index.get(node.name, {}).get("supers", set()):
                     continue
-                # Chain receivers (`a.b().c()`) lose their qualifier in javalang's AST.
-                chain = re.compile(r"[.)\]\w]\s*\.\s*" + re.escape(nm) + r"\s*\(")
-                if chain.search(src):
+                # Chain receivers (`a.b().c()`) lose their qualifier in javalang's AST,
+                # so a name that also appears with a receiver is not necessarily missing.
+                # Only ignore it when *every* occurrence in the file is qualified.
+                calls = re.findall(r"([.\w]?)\s*\b" + re.escape(nm) + r"\s*\(",
+                                   src)
+                if calls and all(c == "." for c in calls):
                     continue
                 errors.append("%s: %s.%s() — called but not declared (or inherited)"
                               % (path, node.name, nm))
