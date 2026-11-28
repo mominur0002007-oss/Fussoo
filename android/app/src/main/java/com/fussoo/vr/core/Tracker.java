@@ -45,6 +45,7 @@ public final class Tracker implements SensorEventListener {
 
     private boolean useVec;
     private boolean started;
+    private SensorThread thread;
     private int displayRotation = Surface.ROTATION_0;
     private float yawOffset;
     private long recentered;
@@ -171,9 +172,12 @@ public final class Tracker implements SensorEventListener {
             }
         }
         resetSession();
-        HandlerThread ht = new HandlerThread("fussoo-sensors");
-        ht.start();
-        Handler h = new Handler(ht.getLooper());
+        // One sensor thread for the life of the tracker. Creating a new HandlerThread on
+        // every onResume leaked one thread per rotation and per app switch.
+        if (thread == null) {
+            thread = new SensorThread();
+        }
+        Handler h = thread.handler();
         useVec = false;
         if (vec != null) {
             useVec = sm.registerListener(this, vec, SensorManager.SENSOR_DELAY_GAME, h);
@@ -208,9 +212,21 @@ public final class Tracker implements SensorEventListener {
 
     public void stop() {
         if (sm != null && started) {
-            sm.unregisterListener(this);
+            try {
+                sm.unregisterListener(this);
+            } catch (Throwable ignored) {
+            }
         }
         started = false;
+    }
+
+    /** Releases the sensor thread; call from onDestroy, not onPause. */
+    public void shutdown() {
+        stop();
+        if (thread != null) {
+            thread.quit();
+            thread = null;
+        }
     }
 
     /**

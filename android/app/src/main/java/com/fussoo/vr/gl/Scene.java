@@ -460,12 +460,11 @@ public final class Scene {
 
         boolean hot = "hero".equals(w.hoverKey);
         if (w.hero.poster != null) {
-            int tex = Atlas.upload(w.hero.poster);
+            int tex = posterTexture(w.hero.poster);
             if (tex != 0) {
                 at.begin();
                 at.fit(Atlas.wholeRegion(), cx, cy + 0.10f, wdt - 0.06f, hgt - 0.30f, 1f);
                 at.draw(mvp, tex);
-                GLES20.glDeleteTextures(1, new int[]{tex}, 0);
                 at.begin();
             }
         } else {
@@ -541,6 +540,48 @@ public final class Scene {
         }
     }
 
+    /**
+     * Uploaded poster textures, keyed by the Bitmap instance.
+     *
+     * <p>The first version of this uploaded and deleted a texture for every poster on
+     * every frame. At 512 px ARGB that is megabytes of texture traffic per frame on a
+     * T606, which is a stutter at best and an out-of-memory kill at worst. Bitmaps are
+     * replaced (never mutated) when a thumbnail arrives, so identity is a sound key.</p>
+     */
+    private final java.util.Map<android.graphics.Bitmap, Integer> posterTex =
+            new java.util.IdentityHashMap<>();
+    private final java.util.ArrayDeque<android.graphics.Bitmap> posterOrder =
+            new java.util.ArrayDeque<>();
+
+    private static final int MAX_POSTER_TEXTURES = 24;
+
+    private int posterTexture(android.graphics.Bitmap bmp) {
+        if (bmp == null || bmp.isRecycled()) {
+            return 0;
+        }
+        Integer have = posterTex.get(bmp);
+        if (have != null && have != 0) {
+            return have;
+        }
+        int tex = Atlas.upload(bmp);
+        if (tex == 0) {
+            return 0;
+        }
+        posterTex.put(bmp, tex);
+        posterOrder.addLast(bmp);
+        while (posterOrder.size() > MAX_POSTER_TEXTURES) {
+            android.graphics.Bitmap old = posterOrder.pollFirst();
+            if (old == null) {
+                break;
+            }
+            Integer t = posterTex.remove(old);
+            if (t != null && t != 0) {
+                GLES20.glDeleteTextures(1, new int[]{t}, 0);
+            }
+        }
+        return tex;
+    }
+
     /** Poster card: image, gradient, title, meta, duration badge. */
     private void drawPoster(Layer at, Atlas atlas, WorldModel.Tile t, float x0, float y0,
                             float x1, float y1, String key, WorldModel w, float[] mvp) {
@@ -561,13 +602,12 @@ public final class Scene {
         if (t.poster != null) {
             // Posters are unique full-size bitmaps, so they are sampled from their own
             // texture: the atlas stays reserved for UI art and never gets evicted.
-            int tex = Atlas.upload(t.poster);
+            int tex = posterTexture(t.poster);
             if (tex != 0) {
                 at.begin();
                 at.fit(Atlas.wholeRegion(), cx, cy + 0.05f, (ax1 - ax0) - 0.03f,
                         (ay1 - ay0) - 0.10f, 1f);
                 at.draw(mvp, tex);
-                GLES20.glDeleteTextures(1, new int[]{tex}, 0);
                 at.begin();
             }
         } else {

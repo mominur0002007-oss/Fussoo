@@ -133,6 +133,11 @@ public final class WorldSurface extends VrSurface {
         }
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+    }
+
     private int dp(float v) {
         return (int) (v * getResources().getDisplayMetrics().density);
     }

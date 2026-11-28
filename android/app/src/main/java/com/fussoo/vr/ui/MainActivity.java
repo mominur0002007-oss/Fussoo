@@ -36,23 +36,69 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         installCrashHandler();
-        Boot.once(this);
 
+        // If the last run died, show that reason *before* touching GL, sensors or the
+        // player, because a crash during startup would otherwise kill the app again
+        // before the report could ever be read.
+        if (lastCrash != null) {
+            showCrashScreen(lastCrash);
+            return;
+        }
+
+        try {
+            stage("boot");
+            Boot.once(this);
+            stage("window");
+            setupWindow();
+            stage("tracker");
+            startTracker();
+            stage("surface");
+            buildSurface();
+            stage("controller");
+            startController();
+            stage("intent");
+            String shared = Boot.videoIdFrom(getIntent());
+            controller.start(shared);
+            stage("ready");
+        } catch (Throwable t) {
+            fail("startup failed during " + stage, t);
+        }
+    }
+
+    private String stage = "init";
+
+    private void stage(String name) {
+        stage = name;
+    }
+
+    private void fail(String what, Throwable t) {
+        android.util.Log.e("FussooVR", what, t);
+        try {
+            getSharedPreferences(CRASH_PREFS, MODE_PRIVATE).edit()
+                    .putString(CRASH_KEY, what + "\n" + describe(t, Thread.currentThread()))
+                    .commit();
+        } catch (Throwable ignored) {
+        }
+        showFatal(what + "\n\n" + describe(t, Thread.currentThread()));
+    }
+
+    private void setupWindow() {
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
         Boot.immersive(this);
+    }
 
+    private void startTracker() {
         tracker = new Tracker(this);
-
-        // A phone with no gyroscope cannot head-track. Rather than freezing the view, fall
-        // back to dragging to look around, which keeps the whole world usable.
+        // A phone with no gyroscope cannot head-track; drag-to-look keeps the world usable.
         if (!tracker.usable()) {
             tracker.setManual(true);
         }
+    }
 
+    private void buildSurface() {
         surface = new WorldSurface(this, tracker);
         surface.setGestureListener(this);
 
@@ -73,6 +119,24 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
+        // Two-finger tap toggles diagnostics; a three-finger tap closes the app so a user
+        // is never trapped by a frozen world with no way out.
+        surface.setChords(new WorldSurface.Chords() {
+            @Override
+            public boolean onMultiTouch(int pointers, float x, float y) {
+                if (pointers >= 3) {
+                    finish();
+                } else {
+                    diagnostics.setVisible(!diagnostics.isVisibleNow());
+                }
+                return true;
+            }
+        });
+
+        diagnostics.setDevice(glString(), "?", tracker);
+    }
+
+    private void startController() {
         controller = new WorldController(this, surface, tracker);
         controller.attachDiagnostics(diagnostics);
 
@@ -85,15 +149,11 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        diagnostics.setDevice(glString(), "2.0",
-                                tracker);
-                        diagnostics.update(surface.renderer(), tracker,
-                                controller.status());
-                        if (surface.renderer() != null
-                                && surface.renderer().bootError() != null) {
-                            fatal.setText("The GPU rejected this app's shaders:\n\n"
-                                    + surface.renderer().bootError());
-                            fatal.setVisibility(View.VISIBLE);
+                        com.fussoo.vr.gl.VrRenderer r = surface.renderer();
+                        diagnostics.setDevice(glString(), "2.0", tracker);
+                        diagnostics.update(r, tracker, controller.status());
+                        if (r != null && r.bootError() != null) {
+                            diagnostics.setError("GL setup: " + r.bootError());
                         }
                     }
                 });
@@ -102,25 +162,6 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
             @Override
             public void onFps(float fps) {
                 // No on-screen counter: this is a cinema, not a benchmark.
-            }
-        });
-
-        diagnostics.setDevice(glString(), "?", tracker);
-
-        String shared = Boot.videoIdFrom(getIntent());
-        controller.start(shared);
-
-        // Two-finger tap toggles diagnostics; a three-finger tap closes the app so a user
-        // is never trapped by a frozen world with no way out.
-        surface.setChords(new WorldSurface.Chords() {
-            @Override
-            public boolean onMultiTouch(int pointers, float x, float y) {
-                if (pointers >= 3) {
-                    finish();
-                } else {
-                    diagnostics.setVisible(!diagnostics.isVisibleNow());
-                }
-                return true;
             }
         });
     }
@@ -143,41 +184,121 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
         return gpu.isEmpty() ? "unknown GPU" : gpu;
     }
 
-    /** Makes the next launch report the previous crash instead of dying silently. */
+    private static final String CRASH_PREFS = "fussoo_crash";
+    private static final String CRASH_KEY = "last";
+
+    /**
+     * Shows the crash instead of dying silently.
+     *
+     * <p>Android's "keeps stopping" dialog tells the user nothing and kills the process
+     * before {@code SharedPreferences} can flush, so the details are lost. This handler
+     * writes the stack with {@code commit()} (synchronous), then keeps the process alive
+     * with an explicit "Fussoo needs to close" screen carrying the reason. Next launch
+     * also starts with the previous crash on screen.</p>
+     */
     private void installCrashHandler() {
-        final Thread.UncaughtExceptionHandler previous =
+        final Thread.UncaughtExceptionHandler system =
                 Thread.getDefaultUncaughtExceptionHandler();
-        final Activity self = this;
+
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
             @Override
             public void uncaughtException(Thread t, Throwable ex) {
+                final String report = describe(ex, t);
                 try {
-                    String where = t == null ? "?" : t.getName();
-                    StringBuilder sb = new StringBuilder();
-                    sb.append("Crashed on thread ").append(where).append(":\n")
-                            .append(ex).append('\n');
-                    for (StackTraceElement el : ex.getStackTrace()) {
-                        sb.append("  at ").append(el).append('\n');
-                        if (sb.length() > 1200) {
-                            break;
-                        }
-                    }
-                    getSharedPreferences("fussoo_crash", MODE_PRIVATE).edit()
-                            .putString("last", sb.toString()).apply();
+                    getSharedPreferences(CRASH_PREFS, MODE_PRIVATE).edit()
+                            .putString(CRASH_KEY, report).commit();
                 } catch (Throwable ignored) {
                 }
-                if (previous != null) {
-                    previous.uncaughtException(t, ex);
+                try {
+                    // Keep the process alive long enough to show this. The system handler
+                    // calls Process.killProcess immediately, which is why nothing was
+                    // ever visible.
+                    final Activity a = MainActivity.this;
+                    a.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            showFatal(report);
+                        }
+                    });
+                    Thread.sleep(2500L);
+                } catch (Throwable ignored) {
+                }
+                if (system != null) {
+                    system.uncaughtException(t, ex);
                 }
             }
         });
 
-        final String last = getSharedPreferences("fussoo_crash", MODE_PRIVATE)
-                .getString("last", null);
-        if (last != null && !last.isEmpty()) {
-            getSharedPreferences("fussoo_crash", MODE_PRIVATE).edit().clear().apply();
+        lastCrash = getSharedPreferences(CRASH_PREFS, MODE_PRIVATE)
+                .getString(CRASH_KEY, null);
+        if (lastCrash != null) {
+            getSharedPreferences(CRASH_PREFS, MODE_PRIVATE).edit()
+                    .remove(CRASH_KEY).apply();
         }
-        this.lastCrash = last;
+    }
+
+    private static String describe(Throwable ex, Thread t) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(t == null ? "" : "thread " + t.getName() + "\n").append(ex).append('\n');
+        int n = 0;
+        for (StackTraceElement el : ex.getStackTrace()) {
+            sb.append("  at ").append(el).append('\n');
+            if (++n > 18) {
+                break;
+            }
+        }
+        Throwable cause = ex.getCause();
+        if (cause != null && cause != ex) {
+            sb.append("caused by ").append(cause).append('\n');
+            n = 0;
+            for (StackTraceElement el : cause.getStackTrace()) {
+                sb.append("  at ").append(el).append('\n');
+                if (++n > 10) {
+                    break;
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * The "it crashed last time" screen: the report, the stage it died in, and a retry.
+     * Nothing here touches OpenGL, sensors or the network, so it cannot itself crash.
+     */
+    private void showCrashScreen(final String report) {
+        TextView tv = new TextView(this);
+        tv.setBackgroundColor(0xFF0B0D12);
+        tv.setTextColor(0xFFE6EDF7);
+        tv.setTextSize(11f);
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setPadding(28, 48, 28, 28);
+        tv.setText("Fussoo VR stopped last time.\n\n" + report
+                + "\n\nTap anywhere to try again.");
+        tv.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                getSharedPreferences(CRASH_PREFS, MODE_PRIVATE).edit()
+                        .remove(CRASH_KEY).commit();
+                recreate();
+            }
+        });
+        setContentView(tv);
+    }
+
+    /** Replaces the whole view with the reason, so the screen is the bug report. */
+    private void showFatal(String report) {
+        try {
+            TextView tv = new TextView(this);
+            tv.setBackgroundColor(0xFF12060A);
+            tv.setTextColor(0xFFFFB4AB);
+            tv.setTextSize(11f);
+            tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+            tv.setPadding(30, 60, 30, 30);
+            tv.setText("Fussoo VR stopped:\n\n" + report
+                    + "\nThis text is saved; restarting the app shows it again.");
+            setContentView(tv);
+        } catch (Throwable ignored) {
+        }
     }
 
     private String lastCrash;
@@ -188,6 +309,7 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
         Boot.immersive(this);
         if (this.lastCrash != null && this.diagnostics != null) {
             this.diagnostics.setError("previous run: " + this.lastCrash);
+            this.diagnostics.setVisible(true);
         }
         if (surface != null) {
             surface.onResume();
@@ -214,6 +336,9 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (tracker != null) {
+            tracker.shutdown();
+        }
         if (controller != null) {
             controller.destroy();
         }

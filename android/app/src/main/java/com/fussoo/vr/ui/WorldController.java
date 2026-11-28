@@ -99,7 +99,14 @@ public final class WorldController implements WorldSurface.Listener {
         this.audio = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
         this.volume = prefs.volume();
         loadPrefsIntoModel();
-        buildPlayer();
+        try {
+            buildPlayer();
+        } catch (Throwable t) {
+            // ExoPlayer construction throws on devices with a hostile codec config.
+            // Losing playback is bad; losing the whole app is worse.
+            android.util.Log.e(TAG, "player unavailable", t);
+            playerError = String.valueOf(t);
+        }
     }
 
     // --------------------------------------------------------------- start
@@ -139,6 +146,9 @@ public final class WorldController implements WorldSurface.Listener {
 
     /** One line of live state, shown by the diagnostics overlay. */
     public String status() {
+        if (playerError != null) {
+            return "player unavailable: " + playerError;
+        }
         return "screen=" + model.screen + " tiles=" + model.tiles.size()
                 + " hero=" + (model.hero != null)
                 + " gaze=" + (model.hoverKey == null || model.hoverKey.isEmpty()
@@ -260,6 +270,7 @@ public final class WorldController implements WorldSurface.Listener {
     }
 
     private String lastVideoId;
+    private String playerError;
 
     /** Resolves a YouTube id and starts playback. */
     public void playVideoId(final String id) {

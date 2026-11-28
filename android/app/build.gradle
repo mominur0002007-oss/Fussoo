@@ -25,8 +25,8 @@ android {
         applicationId "com.fussoo.vr"
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName "2.0.1"
+        versionCode 5
+        versionName "2.0.2"
 
         // 32-bit ARM is the main ABI on the TECNO Spark 10C (Unisoc T606).
         // A pure-Java app ships no native libs, so every ABI can run it.
