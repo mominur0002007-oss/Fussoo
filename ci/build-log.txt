@@ -1,9 +1,9 @@
 # build failed
-43:/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/gl/Scene.java:733: error: local variables referenced from a lambda expression must be final or effectively final
-46:/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/gl/Scene.java:766: error: local variables referenced from a lambda expression must be final or effectively final
-55:> Task :app:compileDebugJavaWithJavac FAILED
-60:* What went wrong:
-68:BUILD FAILED in 1m 15s
+41:/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/core/Tracker.java:48: error: cannot find symbol
+46:/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/core/Tracker.java:178: error: cannot find symbol
+57:> Task :app:compileDebugJavaWithJavac FAILED
+62:* What went wrong:
+70:BUILD FAILED in 43s
 
 
 Welcome to Gradle 8.9!
@@ -34,25 +34,27 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:mergeDebugShaders
+> Task :app:processDebugManifestForPackage
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:processDebugJavaRes NO-SOURCE
-> Task :app:processDebugManifestForPackage
-> Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugJavaResource
 > Task :app:processDebugResources
-> Task :app:mergeExtDexDebug
+> Task :app:mergeDebugJavaResource
 
 > Task :app:compileDebugJavaWithJavac
-/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/gl/Scene.java:733: error: local variables referenced from a lambda expression must be final or effectively final
-                    Atlas.button(glyphs[i], 160, fill, 0xFFFFFFFF));
-                                        ^
-/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/gl/Scene.java:766: error: local variables referenced from a lambda expression must be final or effectively final
-                    Atlas.label(labels[i], 40, hot ? 0xFF63B8FF : 0xFFC8D2E0, 0, hot));
-                                       ^
+/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/core/Tracker.java:48: error: cannot find symbol
+    private SensorThread thread;
+            ^
+  symbol:   class SensorThread
+  location: class Tracker
+/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/core/Tracker.java:178: error: cannot find symbol
+            thread = new SensorThread();
+                         ^
+  symbol:   class SensorThread
+  location: class Tracker
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: /home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/net/Yt.java uses unchecked or unsafe operations.
@@ -60,7 +62,7 @@ Note: Recompile with -Xlint:unchecked for details.
 2 errors
 
 > Task :app:compileDebugJavaWithJavac FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1795878282260.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1795879894130.json
 
 FAILURE: Build failed with an exception.
 
@@ -72,5 +74,5 @@ Execution failed for task ':app:compileDebugJavaWithJavac'.
 > Run with --info option to get more log output.
 > Run with --scan to get full insights.
 
-BUILD FAILED in 1m 15s
-23 actionable tasks: 23 executed
+BUILD FAILED in 43s
+21 actionable tasks: 21 executed
