@@ -1,9 +1,9 @@
 # build failed
-41:/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/core/Tracker.java:48: error: cannot find symbol
-46:/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/core/Tracker.java:178: error: cannot find symbol
-57:> Task :app:compileDebugJavaWithJavac FAILED
-62:* What went wrong:
-70:BUILD FAILED in 43s
+64:/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/ui/MainActivity.java:46: error: cannot find symbol
+69:/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/ui/MainActivity.java:84: error: cannot find symbol
+80:> Task :app:compileDebugJavaWithJavac FAILED
+85:* What went wrong:
+93:BUILD FAILED in 1m 9s
 
 
 Welcome to Gradle 8.9!
@@ -34,27 +34,50 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:mergeDebugShaders
-> Task :app:processDebugManifestForPackage
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:processDebugJavaRes NO-SOURCE
-> Task :app:processDebugResources
 > Task :app:mergeDebugJavaResource
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeLibDexDebug
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs NO-SOURCE
+> Task :app:stripReleaseDebugSymbols NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:generateReleaseBuildConfig
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:javaPreCompileRelease FROM-CACHE
+> Task :app:checkReleaseAarMetadata
+> Task :app:generateReleaseResValues FROM-CACHE
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:processDebugResources
+> Task :app:mergeReleaseResources
+> Task :app:mergeExtDexDebug
 
 > Task :app:compileDebugJavaWithJavac
-/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/core/Tracker.java:48: error: cannot find symbol
-    private SensorThread thread;
+/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/ui/MainActivity.java:46: error: cannot find symbol
+            showCrashScreen(lastCrash);
             ^
-  symbol:   class SensorThread
-  location: class Tracker
-/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/core/Tracker.java:178: error: cannot find symbol
-            thread = new SensorThread();
-                         ^
-  symbol:   class SensorThread
-  location: class Tracker
+  symbol:   method showCrashScreen(String)
+  location: class MainActivity
+/home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/ui/MainActivity.java:84: error: cannot find symbol
+        showFatal(what + "\n\n" + describe(t, Thread.currentThread()));
+                                  ^
+  symbol:   method describe(Throwable,Thread)
+  location: class MainActivity
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: /home/runner/work/Fussoo/Fussoo/android/app/src/main/java/com/fussoo/vr/net/Yt.java uses unchecked or unsafe operations.
@@ -62,7 +85,7 @@ Note: Recompile with -Xlint:unchecked for details.
 2 errors
 
 > Task :app:compileDebugJavaWithJavac FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1795879894130.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1795880848554.json
 
 FAILURE: Build failed with an exception.
 
@@ -74,5 +97,5 @@ Execution failed for task ':app:compileDebugJavaWithJavac'.
 > Run with --info option to get more log output.
 > Run with --scan to get full insights.
 
-BUILD FAILED in 43s
-21 actionable tasks: 21 executed
+BUILD FAILED in 1m 9s
+37 actionable tasks: 35 executed, 2 from cache
