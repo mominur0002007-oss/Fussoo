@@ -36,12 +36,13 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        installCrashHandler();
+        lastCrash = com.fussoo.vr.FussooApp.lastCrash();
 
         // If the last run died, show that reason *before* touching GL, sensors or the
         // player, because a crash during startup would otherwise kill the app again
         // before the report could ever be read.
         if (lastCrash != null) {
+            com.fussoo.vr.FussooApp.breadcrumb("MainActivity: reporting previous crash");
             showCrashScreen(lastCrash);
             return;
         }
@@ -70,14 +71,14 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
 
     private void stage(String name) {
         stage = name;
+        com.fussoo.vr.FussooApp.breadcrumb("stage: " + name);
     }
 
     private void fail(String what, Throwable t) {
         android.util.Log.e("FussooVR", what, t);
         try {
-            getSharedPreferences(CRASH_PREFS, MODE_PRIVATE).edit()
-                    .putString(CRASH_KEY, what + "\n" + describe(t, Thread.currentThread()))
-                    .commit();
+            com.fussoo.vr.FussooApp.record(t, Thread.currentThread());
+            com.fussoo.vr.FussooApp.breadcrumb("FAILED in " + what);
         } catch (Throwable ignored) {
         }
         showFatal(what + "\n\n" + describe(t, Thread.currentThread()));
@@ -146,6 +147,11 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
             @Override
             public void onGlReady() {
                 controller.onGlReady();
+                try {
+                    tracker.start(MainActivity.this);
+                } catch (Throwable t) {
+                    com.fussoo.vr.FussooApp.breadcrumb("sensor start failed: " + t);
+                }
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -184,122 +190,8 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
         return gpu.isEmpty() ? "unknown GPU" : gpu;
     }
 
-    private static final String CRASH_PREFS = "fussoo_crash";
-    private static final String CRASH_KEY = "last";
-
-    /**
-     * Shows the crash instead of dying silently.
-     *
-     * <p>Android's "keeps stopping" dialog tells the user nothing and kills the process
-     * before {@code SharedPreferences} can flush, so the details are lost. This handler
-     * writes the stack with {@code commit()} (synchronous), then keeps the process alive
-     * with an explicit "Fussoo needs to close" screen carrying the reason. Next launch
-     * also starts with the previous crash on screen.</p>
-     */
-    private void installCrashHandler() {
-        final Thread.UncaughtExceptionHandler system =
-                Thread.getDefaultUncaughtExceptionHandler();
-
-        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
-            @Override
-            public void uncaughtException(Thread t, Throwable ex) {
-                final String report = describe(ex, t);
-                try {
-                    getSharedPreferences(CRASH_PREFS, MODE_PRIVATE).edit()
-                            .putString(CRASH_KEY, report).commit();
-                } catch (Throwable ignored) {
-                }
-                try {
-                    // Keep the process alive long enough to show this. The system handler
-                    // calls Process.killProcess immediately, which is why nothing was
-                    // ever visible.
-                    final Activity a = MainActivity.this;
-                    a.runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            showFatal(report);
-                        }
-                    });
-                    Thread.sleep(2500L);
-                } catch (Throwable ignored) {
-                }
-                if (system != null) {
-                    system.uncaughtException(t, ex);
-                }
-            }
-        });
-
-        lastCrash = getSharedPreferences(CRASH_PREFS, MODE_PRIVATE)
-                .getString(CRASH_KEY, null);
-        if (lastCrash != null) {
-            getSharedPreferences(CRASH_PREFS, MODE_PRIVATE).edit()
-                    .remove(CRASH_KEY).apply();
-        }
-    }
-
-    private static String describe(Throwable ex, Thread t) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(t == null ? "" : "thread " + t.getName() + "\n").append(ex).append('\n');
-        int n = 0;
-        for (StackTraceElement el : ex.getStackTrace()) {
-            sb.append("  at ").append(el).append('\n');
-            if (++n > 18) {
-                break;
-            }
-        }
-        Throwable cause = ex.getCause();
-        if (cause != null && cause != ex) {
-            sb.append("caused by ").append(cause).append('\n');
-            n = 0;
-            for (StackTraceElement el : cause.getStackTrace()) {
-                sb.append("  at ").append(el).append('\n');
-                if (++n > 10) {
-                    break;
-                }
-            }
-        }
-        return sb.toString();
-    }
-
-    /**
-     * The "it crashed last time" screen: the report, the stage it died in, and a retry.
-     * Nothing here touches OpenGL, sensors or the network, so it cannot itself crash.
-     */
-    private void showCrashScreen(final String report) {
-        TextView tv = new TextView(this);
-        tv.setBackgroundColor(0xFF0B0D12);
-        tv.setTextColor(0xFFE6EDF7);
-        tv.setTextSize(11f);
-        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
-        tv.setPadding(28, 48, 28, 28);
-        tv.setText("Fussoo VR stopped last time.\n\n" + report
-                + "\n\nTap anywhere to try again.");
-        tv.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                getSharedPreferences(CRASH_PREFS, MODE_PRIVATE).edit()
-                        .remove(CRASH_KEY).commit();
-                recreate();
-            }
-        });
-        setContentView(tv);
-    }
-
-    /** Replaces the whole view with the reason, so the screen is the bug report. */
-    private void showFatal(String report) {
-        try {
-            TextView tv = new TextView(this);
-            tv.setBackgroundColor(0xFF12060A);
-            tv.setTextColor(0xFFFFB4AB);
-            tv.setTextSize(11f);
-            tv.setTypeface(android.graphics.Typeface.MONOSPACE);
-            tv.setPadding(30, 60, 30, 30);
-            tv.setText("Fussoo VR stopped:\n\n" + report
-                    + "\nThis text is saved; restarting the app shows it again.");
-            setContentView(tv);
-        } catch (Throwable ignored) {
-        }
-    }
+    // Crash recording lives in FussooApp: it exists before any activity, and it writes a
+    // plain file with an explicit flush instead of an asynchronous preference edit.
 
     private String lastCrash;
 
@@ -314,7 +206,12 @@ public final class MainActivity extends Activity implements WorldSurface.Listene
         if (surface != null) {
             surface.onResume();
         }
-        tracker.start(this);
+        // Sensors are started by the renderer's onGlReady callback instead: registering
+        // them before the GL context exists only feeds a matrix nobody reads, and it is
+        // the one startup step that touches hardware.
+        if (surface != null && surface.renderer() != null && surface.renderer().glReady()) {
+            tracker.start(this);
+        }
         if (controller != null) {
             controller.reloadPreferences();
             controller.resume();

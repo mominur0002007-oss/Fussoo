@@ -175,7 +175,7 @@ MediaCodec PlaybackException Timeline PlaybackParameters MimeTypes Util
 DefaultHttpDataSource HttpDataSource DefaultDataSource DataSource
 ProgressiveMediaSource MergingMediaSource MediaSource SimpleCache ContextCompat
 WindowCompat WindowInsetsControllerCompat DefaultTrackSelector TrackSelector C
-HandlerThread Process Environment Base64 PackageManager ApplicationInfo ImageView
+HandlerThread Process Environment Base64 PackageManager ApplicationInfo ImageView Application Context Activity Service BroadcastReceiver ContentProvider
 FrameLayout MediaPlayer SoundPool AssetManager AssetFileDescriptor MemoryFile
 SharedPreferences OnClickListener Runnable IllegalArgumentException
 IllegalStateException Exception Throwable InterruptedException IOException
@@ -220,6 +220,8 @@ for path, (src, tree) in files.items():
         if obj in KEYWORDS:
             continue
         if obj in index:
+            if supers_of(obj) & FRAMEWORK or obj in FRAMEWORK:
+                continue
             have = members_of(obj)
             if mem not in have:
                 # could be a nested type or inherited from a framework superclass
