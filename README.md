@@ -11,7 +11,7 @@ on any Android 7+ phone with OpenGL ES 2.
 
 ## Install
 
-**Download:** [FussooVR-2.0.2.apk](https://drive.google.com/file/d/1qsEccIB4WrGQxPm-mrnkIvN-cZpXqWiJ/view)
+**Download:** [FussooVR-2.1.0.apk](https://drive.google.com/file/d/15GHi36NMKi8hiv7rKOsHGjc7MvhEpYot/view)
 
 1. Open the link on the phone and download.
 2. Open the file. Android asks to allow installs from this source — allow it.
@@ -22,8 +22,8 @@ Already have an older build? Install straight over it: every build is signed wit
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `release/FussooVR-2.0.2-release.apk` | 5,675,767 B | `05698f7766c0e28eafce938cc5e978865762458c4913405dfc532245d058fa8d` |
-| `release/FussooVR-2.0.2-debug.apk` | 7,143,975 B | `b9e0f019fc3ae3bd04c021a95e5571a67a002983a7280174b14c7c956e19ad37` |
+| `release/FussooVR-2.1.0-release.apk` | 5,677,503 B | `bba3a6c9728fa91b1fb1d90cec1f31d46e85c2e726e97ec453b0afa48b6f4e60` |
+| `release/FussooVR-2.1.0-debug.apk` | 7,147,859 B | `f1da841fe701305a603640ecce81aeca314997a7f62585cac62c1f485336e218` |
 
 ---
 
@@ -58,9 +58,12 @@ One room, four walls of content, nothing on the phone itself.
 | Swipe sideways | Seek ±10 s |
 | Swipe up / down | Volume |
 
-**If it crashes**, the reason is written to storage before the process dies and shown on
-the next launch — before any GL, sensor or network work happens, so a startup crash cannot
-hide. Tap the screen to retry. Nothing here depends on `adb`. A three-finger tap closes the app. Send me that text and I can fix it
+**The app now opens on a launcher screen**, not straight into the theatre. That screen
+touches nothing but text and buttons, so it always starts, and it shows a running boot log
+plus the last crash. Press **Open the theatre** to go in; if the theatre dies you come back
+here with the reason. Long-press the log to copy it.
+
+Nothing about this depends on `adb` or a computer. A three-finger tap closes the app. Send me that text and I can fix it
 without guessing.
 
 On a phone with **no gyroscope**, the app switches itself to drag-to-look: swipe to turn
